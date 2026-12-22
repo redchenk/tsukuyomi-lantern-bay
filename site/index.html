@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+ <meta name="theme-color" content="#091728">
+ <title>月读 · 灯海漫游</title>
+ <meta name="description" content="在《月读》的三维长夜里，从海上鸟居步行到花灯街，越过屋脊，看鲸群从月亮下游过。">
+ <link rel="icon" href="favicon.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="styles/main.css">
+ <link rel="modulepreload" href="js/stream.js">
+ <link rel="modulepreload" href="js/scene.js">
+ <link rel="modulepreload" href="js/world.js">
+</head>
+<body>
+ <main id="view">
+  <canvas id="world" tabindex="0" aria-label="月读三维场景，拖动环顾，W A S D 移动，F 切换飞行，M 打开地图"></canvas>
+  <canvas id="shutter" hidden aria-hidden="true"></canvas>
+  <div id="vignette"></div>
+  <div id="target" hidden><span id="targetText"></span><b></b></div>
+  <div id="hud">
+   <header class="top">
+    <div class="brand">
+     <svg viewBox="0 0 64 64" class="moon" aria-hidden="true"><path d="M47 6a25 25 0 0 0-32 39l12 4A24 24 0 0 1 47 6Z"/><path d="M4 44q6-4 13 0t13 0 13 0 13 0M12 51q6-4 13 0t13 0 13 0M24 57q5-2 11 .2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m42 14 2.3 8.5L52 25l-7.7 2.5L42 36l-2.3-8.5L32 25l7.7-2.5zM27 26l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/></svg>
+     <div class="titles"><span>月读 <i></i> TSUKUYOMI</span><h1 id="district">海上鸟居</h1></div>
+    </div>
+    <canvas id="bearing" aria-hidden="true"></canvas>
+    <nav id="quick" aria-label="场景工具">
+     <button id="sound" class="circle" data-tip="开启声音" aria-label="开启声音" aria-pressed="false"><i data-icon="mute"></i></button>
+     <button id="photo" class="circle" data-tip="自由取景 · P" aria-label="自由取景"><i data-icon="camera"></i></button>
+     <button id="fullscreen" class="circle" data-tip="全屏 · G" aria-label="全屏"><i data-icon="full"></i></button>
+     <button id="menu" class="circle" data-tip="漫游选项" aria-label="漫游选项"><i data-icon="menu"></i></button>
+    </nav>
+   </header>
+   <button class="radar" id="openMap" aria-label="打开全图" data-tip="月读全图 · M">
+    <canvas id="radar"></canvas><span id="north">北</span><span class="mapTag"><i data-icon="map"></i> 全图 <kbd>M</kbd></span>
+   </button>
+   <div id="tips" class="instructions">
+    <span class="computer"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+    <span class="computer"><i data-icon="mouse"></i> 拖动环顾 · 双击地面前往</span>
+    <span id="hintFly" class="computer"><kbd>F</kbd> 起飞</span>
+    <span class="mobile">左侧移动 · 右侧环顾</span>
+    <button id="reverse" aria-label="转身看花街" aria-keyshortcuts="X"><svg width="22" height="20" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3 2 8l5 5M3 8h13a5.25 5.25 0 0 1 0 10.5h-5"/></svg>转身看花街<kbd>X</kbd></button>
+   </div>
+   <div class="modes" role="group" aria-label="移动方式">
+    <button id="walk" aria-pressed="true"><i data-icon="walk"></i>步行</button>
+    <button id="fly" aria-pressed="false"><i data-icon="wing"></i>飞行</button>
+   </div>
+   <button id="cast" hidden class="solid"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 16h22l-3 5H7ZM7 16v-6h14v6M5 10q6-2 9-6 3 4 9 6Zm6 0v6m6-6v6M3 24q3-2 6 0t6 0 6 0 5 0"/></svg>启航环湾<small>126 秒</small><kbd>V</kbd></button>
+   <button id="lightFloat" hidden class="solid"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M7 7h14v12H7ZM6 5h16M9 19l-2 2m12-2 2 2M2 24q3-2 6 0t6 0 6 0 6 0"/><path d="M15 10a3.2 3.2 0 1 0 2 5 3.2 3.2 0 0 1-2-5Z" fill="currentColor" stroke="none"/></svg>放一盏灯<kbd>J</kbd></button>
+   <div id="activeTrip" hidden>
+    <div><span id="tripLabel"></span><button id="faceRoad" hidden aria-keyshortcuts="U" title="面向行走方向 · U">看前方</button><button id="endTrip">停止</button></div>
+    <progress id="tripProgress" max="1" value="0"></progress>
+   </div>
+   <div id="stats" hidden></div>
+  </div>
+  <div id="joy" class="mobile" aria-hidden="true"><span></span></div>
+  <div id="vertical" hidden><button id="ascend" class="circle" aria-label="上升"><i data-icon="up"></i></button><button id="descend" class="circle" aria-label="下降"><i data-icon="down"></i></button></div>
+  <div id="toast" role="status"></div>
+  <button id="showUI" aria-label="恢复界面" class="circle" hidden><i data-icon="eye"></i></button>
+  <section id="photoMode" hidden aria-label="自由取景">
+   <div id="crop"><div id="thirds"></div></div>
+   <div class="lensKit">
+    <button id="aperture" aria-label="切换光圈" title="切换光圈，轻点景物对焦"><i data-icon="iris"></i><span id="stopValue">全景深</span></button>
+    <small id="focusRead" aria-live="polite">轻点画面对焦</small>
+   </div>
+   <div id="focusMark" hidden></div>
+   <div class="photoTools">
+    <button id="closePhoto" class="circle" aria-label="退出取景"><i data-icon="close"></i></button>
+    <button id="freeze" class="circle" aria-label="定格时间" aria-pressed="true"><i data-icon="pause"></i></button>
+    <button id="grid" class="circle" aria-label="构图参考线" aria-pressed="false"><i data-icon="grid"></i></button>
+   </div>
+   <div id="photoDrawer">
+    <div id="strip">
+     <button id="ratio" aria-label="切换画幅">16:9</button>
+     <label><span>变焦 <b id="lensLabel">52°</b></span><input id="lens" type="range" min="16" max="91" step=".5" value="52"></label>
+     <label><span>曝光 <b id="evLabel">0</b></span><input id="ev" type="range" min="-2" max="2" value="0" step=".05"></label>
+     <label><span>光晕 <b id="halLabel">100%</b></span><input id="hal" type="range" min="0" max="2" step=".05" value="1"></label>
+     <button id="snap" aria-label="拍摄照片"><i data-icon="camera"></i></button>
+    </div>
+    <progress id="photoProgress" max="1" value="0" hidden aria-label="照片渲染进度"></progress>
+    <small id="pictureSize">3840 × 2160</small>
+   </div>
+  </section>
+  <section id="atlas" hidden aria-label="月读全图">
+   <canvas id="paper"></canvas>
+   <div class="atlasTitle"><small>TSUKUYOMI</small><h2>月读全图</h2><select id="places" aria-label="查找地点"><option value="">查找地点</option></select>
+    <button id="trailToggle" aria-pressed="true" title="显示或隐藏本次的足迹" hidden><svg viewBox="0 0 23 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 11h11c6 0 6-5 1-5H8C3 6 4 2 8 2h9" stroke-linecap="round"/><circle cx="3" cy="11" r="1.65"/><circle cx="19" cy="2" r="1.25"/></svg>足迹 <span id="trailMeters"></span></button>
+   </div>
+   <button class="circle exit" id="closeMap" aria-label="关闭地图"><i data-icon="close"></i></button>
+   <div class="zoom">
+    <button class="circle" id="zoomIn" aria-label="放大地图"><i data-icon="plus"></i></button>
+    <button class="circle" id="zoomOut" aria-label="缩小地图"><i data-icon="minus"></i></button>
+    <button class="circle" id="centerMap" aria-label="回到当前位置"><i data-icon="locate"></i></button>
+   </div>
+   <div class="mapFoot">
+    <div class="pinHead"><span id="where">海上鸟居</span><button id="undoPin" hidden>撤回</button><button id="appendPin" hidden>＋ 途经点</button></div>
+    <p id="walkText" aria-live="polite">在地图上点选任意位置，查看步行路线。</p>
+    <div id="routeButtons" hidden>
+     <button id="trace" class="solid">沿路前往</button>
+     <button id="beacon" class="outline">标记方位</button>
+     <button id="clearPin" class="text">清除</button>
+    </div>
+   </div>
+  </section>
+  <div id="scrim" hidden></div>
+  <aside id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="optionsHeading">
+   <div class="drawerHead"><div><small>TSUKUYOMI</small><h2 id="optionsHeading">漫游选项</h2></div><button id="closeMenu" class="circle" aria-label="关闭选项"><i data-icon="close"></i></button></div>
+   <div id="drawerInner">
+    <div class="shortcuts">
+     <button id="film"><i data-icon="play"></i>随镜漫游<small>60 s</small></button>
+     <button id="pinLink"><i data-icon="link"></i>复制位置链接</button>
+     <button id="clean"><i data-icon="eye"></i>隐藏界面<kbd>H</kbd></button>
+     <button id="home"><i data-icon="home"></i>回到长桥</button>
+    </div>
+    <h3>天色</h3>
+    <div class="times" role="group" aria-label="天色">
+     <button data-sky="0" aria-pressed="true">月夜</button>
+     <button data-sky="1" aria-pressed="false">茜空</button>
+     <button data-sky="2" aria-pressed="false">朝凪</button>
+     <button data-sky="3" aria-pressed="false">轮转</button>
+    </div>
+    <button id="hanabi" aria-pressed="false"><i data-icon="hanabi"></i><span id="hanabiTitle">海上花火</span><small>鸟居以南 · 19 秒</small><kbd>K</kbd></button>
+    <h3>画面与移动</h3>
+    <label class="optionRow">画质<select id="quality"><option value="auto">自适应</option><option value="high">电影</option><option value="mid">均衡</option><option value="low">流畅</option></select></label>
+    <label class="optionRow">移动速度<select id="speed"><option value=".5">缓行</option><option value="1" selected>标准</option><option value="1.6">快速</option></select></label>
+    <label class="optionRow">飞行避障<input type="checkbox" id="solid" checked></label>
+    <label class="optionRow">行走起伏<input type="checkbox" id="bob"></label>
+    <label class="optionRow">显示帧率<input type="checkbox" id="fps"></label>
+    <div class="optionRow" id="soundRow"><label for="volume">音乐音量</label><input type="range" id="volume" min="0" max="1" step=".05" value=".65"></div>
+    <details open><summary>操作指南</summary>
+     <dl class="computer">
+      <dt>环顾及变焦</dt><dd>拖动 · 滚轮</dd>
+      <dt>移动</dt><dd>W A S D</dd><dt>点选步行</dt><dd>双击地面</dd><dt>快速移动</dt><dd>Shift</dd>
+      <dt>起飞或落地</dt><dd>F</dd><dt>上升及下潜</dt><dd>E / Q</dd>
+      <dt>原地转身</dt><dd>X</dd><dt>降低视线</dt><dd>C</dd><dt>自由鼠标视角</dt><dd>L</dd>
+      <dt>地图及取景</dt><dd>M / P</dd><dt>切换天色</dt><dd>Z</dd><dt>海上花火</dt><dd>K</dd><dt>显示或隐藏界面</dt><dd>H</dd>
+      <dt>浅湖放灯</dt><dd>J</dd><dt>在甲板上启航</dt><dd>V</dd><dt>退出当前操作</dt><dd>Esc</dd>
+     </dl>
+     <p class="mobile">用左侧摇杆移动，拖动右侧转身，双指缩放。飞行时用右侧的升降按钮调整高度。</p>
+     <p>双击地面即可沿路走过去。打开全图，选好第一站，点「＋ 途经点」依次加站。蓝色虚线是你走过的路。</p>
+     <p>沿路行走时可拖动画面四处看，点「看前方」或按 U 恢复朝向。想离开路线，直接移动即可。</p>
+     <p>从起点转身，沿桥往北走，经过和伞与花灯就是不夜京。想去茶室，在上石阶前往东转，沿水廊走。靠近茶室时，门会自动打开。</p>
+     <p>从长桥两旁的台阶走进流灯浅湖，可以沿水面绕到舞殿背后。点「放一盏灯」，蓝色纸灯就会顺水漂走。遇见湖边的青色水纹，可切换飞行继续探索。</p>
+     <p>月夜在长桥上面向鸟居稍候，就能看到花火。点「海上花火」可随时重看或结束，移动中也能欣赏。选择「轮转」可在六分钟内看完月夜、清晨和晚霞。</p>
+     <p>在川床的风月间朝北走，纸门会自动滑开。过樱汀桥后，左边是临水的绯伞席，沿石径向北就能走上登云南阶。</p>
+     <p>从灯市北街穿过小巷，西边是月白庭，东边是锦灯市。再往东登上望月楼，沿天渡栈桥走上甲板，点「启航环湾」。船会回到原码头，途中可自由走动，也能随时飞离。</p>
+     <p>飞到水面上方，持续下降就能潜入水中。茶室南边的樱树下藏着五柱水道。上升可回到水面。</p>
+    </details>
+    <details><summary>关于月读</summary>
+     <p>《月读》是一部取材于《超时空辉夜姬！》的非官方场景短片。这里把同一份 Blender 连景做成了一张可以步行和飞行的实时地图。</p>
+     <p>室外与室内共用同一套世界坐标。静态光照由原场景的灯光和几何预计算。倒影、游鱼、花瓣、雾气和海上演出在浏览器中实时绘制。</p>
+     <p>配乐《川音》。月面数据来自 NASA、GSFC 和 Arizona State University，木石与灰泥扫描材质来自 Poly Haven。仅作非商业同人创作。</p>
+    </details>
+   </div>
+  </aside>
+  <section id="loading" aria-label="正在载入月读">
+   <div class="reflection"></div><div id="intro"><img src="media/mark.webp" alt="月读"><span id="loadStatus">正在点亮海上鸟居</span>
+   <progress id="loadBar" max="1" value=".005" aria-label="场景加载进度"></progress>
+   <span id="loadValue" aria-hidden="true"></span><button id="retry" class="outline" hidden>重新载入</button></div>
+  </section>
+ </main>
+ <noscript>需要开启 JavaScript 才能使用三维漫游。</noscript>
+ <script type="module" src="js/app.js"></script>
+</body>
+</html>
